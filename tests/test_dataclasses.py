@@ -3282,3 +3282,41 @@ def test_dataclass_field_exclude() -> None:
     assert ta.dump_json(Foo(foo='bar', bar=1)).decode('utf-8') == '{"bar":1}'
     assert ta.dump_json(Foo(foo='bar', bar=1), exclude={'bar'}).decode('utf-8') == '{}'
     assert ta.dump_json(Foo(foo='bar', bar=2)).decode('utf-8') == '{}'
+
+
+# Test for https://github.com/pydantic/pydantic/issues/4819
+@pydantic.dataclasses.dataclass
+class Top:
+    item: str
+
+
+@pydantic.dataclasses.dataclass
+class Sub:
+    item: str
+
+
+class MockTop(Top): ...
+
+
+class MockSub(Sub): ...
+
+
+@pydantic.dataclasses.dataclass
+class Top2:
+    item1: Sub
+
+
+def test_mock_nested_dataclass_model():
+    from unittest import mock
+
+    with mock.patch(target='tests.test_dataclasses.Top', new=MockTop):
+        c1 = Top(**{'item': 'item'})
+
+        assert isinstance(c1, MockTop)
+
+    with mock.patch(target='tests.test_dataclasses.Sub', new=MockSub):
+        c2 = Top2(item1=Sub(**{'item': 'item'}))
+        assert isinstance(c2.item1, MockSub)
+
+        c3 = Top2(**{'item1': {'item': 'item'}})
+        assert isinstance(c3.item1, MockSub)
